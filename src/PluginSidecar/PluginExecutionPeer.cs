@@ -227,7 +227,12 @@ internal sealed class PluginExecutionPeer
                     await activation.Scope.CancelAsync().ConfigureAwait(false);
                     await Task.WhenAll(admitted).ConfigureAwait(false);
                 }
-                finally { if (activation.Runtime is { } runtime) await runtime.DisposeAsync().ConfigureAwait(false); }
+                finally
+                {
+                    // Deactivation always releases memory, even when it overtook the runtime's activation.
+                    var runtime = activation.Runtime ?? Interlocked.Exchange(ref _idle, null);
+                    if (runtime is not null) await runtime.DisposeAsync().ConfigureAwait(false);
+                }
             }
         });
         return activation.Retirement;
